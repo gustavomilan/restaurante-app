@@ -1,0 +1,45 @@
+import { Injectable, UnauthorizedException } from '@nestjs/common'
+import { JwtService } from '@nestjs/jwt'
+import { PrismaService } from '../prisma/prisma.service'
+import * as bcrypt from 'bcrypt'
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private prisma: PrismaService,
+    private jwt: JwtService,
+  ) {}
+
+  async login(email: string, senha: string) {
+    const usuario = await this.prisma.usuario.findUnique({
+      where: { email },
+    })
+
+    if (!usuario || !usuario.ativo) {
+      throw new UnauthorizedException('Credenciais inválidas')
+    }
+
+    const senhaValida = await bcrypt.compare(senha, usuario.senha)
+
+    if (!senhaValida) {
+      throw new UnauthorizedException('Credenciais inválidas')
+    }
+
+    const payload = {
+      sub:   usuario.id,
+      email: usuario.email,
+      role:  usuario.role,
+      nome:  usuario.nome,
+    }
+
+    return {
+      access_token: this.jwt.sign(payload),
+      usuario: {
+        id:    usuario.id,
+        nome:  usuario.nome,
+        email: usuario.email,
+        role:  usuario.role,
+      },
+    }
+  }
+}

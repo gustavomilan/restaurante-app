@@ -1,0 +1,122 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Usuários e autenticação ───────────────────────────
+
+enum Role {
+  ADMIN
+  GARCOM
+}
+
+model Usuario {
+  id        String   @id @default(uuid())
+  nome      String
+  email     String   @unique
+  senha     String
+  role      Role     @default(GARCOM)
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now())
+
+  pedidos   Pedido[]
+}
+
+// ─── Cardápio ──────────────────────────────────────────
+
+enum Destino {
+  COZINHA
+  BAR
+}
+
+model Categoria {
+  id       String    @id @default(uuid())
+  nome     String
+  destino  Destino
+  ativo    Boolean   @default(true)
+
+  produtos Produto[]
+}
+
+model Produto {
+  id          String    @id @default(uuid())
+  nome        String
+  descricao   String?
+  preco       Decimal   @db.Decimal(10, 2)
+  destino     Destino
+  disponivel  Boolean   @default(true)
+  criadoEm   DateTime  @default(now())
+
+  categoriaId String
+  categoria   Categoria @relation(fields: [categoriaId], references: [id])
+
+  itensPedido ItemPedido[]
+}
+
+// ─── Mesas e Pedidos ───────────────────────────────────
+
+enum StatusMesa {
+  LIVRE
+  OCUPADA
+}
+
+model Mesa {
+  id         String     @id @default(uuid())
+  numero     Int        @unique
+  capacidade Int
+  status     StatusMesa @default(LIVRE)
+
+  pedidos    Pedido[]
+}
+
+enum StatusPedido {
+  ABERTO
+  FECHADO
+  CANCELADO
+}
+
+model Pedido {
+  id            String       @id @default(uuid())
+  status        StatusPedido @default(ABERTO)
+  total         Decimal      @default(0) @db.Decimal(10, 2)
+  observacao    String?
+  aberturaEm    DateTime     @default(now())
+  fechamentoEm  DateTime?
+
+  mesaId      String
+  mesa        Mesa    @relation(fields: [mesaId], references: [id])
+
+  usuarioId   String
+  usuario     Usuario @relation(fields: [usuarioId], references: [id])
+
+  itens       ItemPedido[]
+}
+
+enum StatusItem {
+  PENDENTE
+  IMPRESSO
+  CANCELADO
+}
+
+model ItemPedido {
+  id             String     @id @default(uuid())
+  quantidade     Int
+  precoUnitario  Decimal    @db.Decimal(10, 2)
+  observacao     String?
+  status         StatusItem @default(PENDENTE)
+
+  pedidoId    String
+  pedido      Pedido  @relation(fields: [pedidoId], references: [id])
+
+  produtoId   String
+  produto     Produto @relation(fields: [produtoId], references: [id])
+}
